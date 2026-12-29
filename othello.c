@@ -28,7 +28,7 @@ int check(int player, int board[], int index){
 	int col = index % 8;
 	int row = index / 8;
 
-	int possible = 0;
+	int flipped = 0;
 
 	int vecs[8][2] = {{1,0},{-1,0},{0,1},{0,-1},{-1,-1},{1,1},{-1,1},{1,-1}};
 	for(int i =0; i < 8; i++){
@@ -60,7 +60,7 @@ int check(int player, int board[], int index){
 			continue;
 		}
 		//printf("VALID || FLIPPING... \n");
-		possible ++;
+		flipped += moves;
 		n_col = col;
 		n_row = row;
 		for(int j =0; j < moves; j++){
@@ -70,16 +70,17 @@ int check(int player, int board[], int index){
 			board[n_index] = player;
 		}
 	}
-	return possible;
+	return flipped;
 }
 
-void getPossibleMoves(int player, int board[],int move_board[]){
+int getPossibleMoves(int player, int board[],int move_board[]){
 
 	for(int i =0; i < 64; i++){
 		move_board[i] = 0;
 	}
 
 	int tmpboard[64];
+	int possible = 0;
 
 	
 	for(int i =0; i < 64; i++){
@@ -87,25 +88,24 @@ void getPossibleMoves(int player, int board[],int move_board[]){
 		int moves = check(player,tmpboard,i);
 		if(moves > 0){
 			move_board[i] = 1;
+			possible ++;
 		}
 	}
+	return possible;
 }
 
 
 
-bool valid_pos(int player, int board[], int index){
+int valid_pos(int player, int board[], int index){
 	//check all directions
 	// printf("index: %d \n",index);
-
-	int possible = check(player,board,index);
-	if(possible < 1){
-		return false;
-	}
-	return true;
+	int flips = check(player,board,index);
+	return flips;
 }
 
 bool player_input(int turn, int board[]){
-	printf("Player %d Enter input: \n",turn%2);
+	int player = (turn % 2) +1;
+	printf("Player %d Enter input: \n",player);
 	char input[16];
 	safe_input(input,sizeof(input));
 	int col = (int) input[0];
@@ -119,28 +119,24 @@ bool player_input(int turn, int board[]){
 		return false;
 	}
 
-
 	//logic for checking if available
 
 	int index = ((row-65) * 8 ) + (col-48);
 	if(board[index] != 0){
 		return false;
 	}
-	int player = turn % 2;
-	bool valid = valid_pos(player+1,board,index);
-	if(!valid){
-		return false;
-	}
-	return true;
+
+	int flips = valid_pos(player,board,index);
+	return flips;
 }
 
-void draw_board(int player, int board[],int move_board[]){
+void draw_board(int board[],int move_board[],int score[]){
 	char alpha[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-	getPossibleMoves(player,board,move_board);
 
 	printf("\033[2J\033[H");
 	fflush(stdout);
+
+	printf("Player 1: %d || Player 2: %d \n",score[0],score[1]);
 
 	printf("  0    1    2    3    4    5    6    7 \n");
 	for(int y =0; y < 8; y++){
@@ -175,20 +171,88 @@ void draw_board(int player, int board[],int move_board[]){
 void pvp_mode(int board[],int move_board[]){
 	//● = player 1 = 1 on board
 	//○ = player 2 = 2 on board
+	int score[2] = {2,2};
 	int turn = 0;
 	bool over = false;
+	int passes = 0;
 	while(!over){
+
 		int player = (turn % 2)+1;
-		draw_board(player,board,move_board);
-		bool turn_status = player_input(turn,board);
-		while(turn_status == false){
-			printf("invalid please try again: \n");
-			turn_status = player_input(turn,board);
+		int possible = getPossibleMoves(player,board,move_board);
+		printf("possible moves: %d",possible);
+		if(possible == 0){
+			over = true;
+			passes ++;
+			if(passes > 1){
+				break;
+			}
+			continue;
+		}else{
+			passes = 0;
 		}
+		draw_board(board,move_board,score);
+		int flips = player_input(turn,board);
+		while(flips == 0){
+			printf("invalid please try again: \n");
+			flips = player_input(turn,board);
+		}
+
+		int opponent = 1-(turn%2);
+		score[turn%2] += flips +1;
+		score[opponent] -= flips;
 		// sleep(1);
 		turn ++;
 	}
+
+	printf("GAME OVER \n");
+	if(score[0] > score[1]){
+		printf("Player 1 Won! \n");
+	}
+	if(score[0] < score[1]){
+		printf("Player 2 Won! \n");
+	}else{
+		printf("Draw! \n");
+	}
 };
+
+void pvc_mode(int board[],int move_board[]){
+	//● = player 1 = 1 on board
+	//○ = player 2 = 2 on board
+	int score[2] = {2,2};
+	int turn = 0;
+	bool over = false;
+	int passes = 0;
+	while(!over){
+
+		int player = (turn % 2)+1;
+		int possible = getPossibleMoves(player,board,move_board);
+		printf("possible moves: %d",possible);
+		if(possible == 0){
+			over = true;
+			passes ++;
+			if(passes > 1){
+				break;
+			}
+			continue;
+		}else{
+			passes = 0;
+		}
+		draw_board(board,move_board,score);
+		int flips = player_input(turn,board);
+		while(flips == 0){
+			printf("invalid please try again: \n");
+			flips = player_input(turn,board);
+		}
+
+		int opponent = 1-(turn%2);
+		score[turn%2] += flips;
+		score[opponent] -= flips;
+		// sleep(1);
+		turn ++;
+	}
+
+	printf("GAME OVER \n");
+}
 
 
 int main(){
@@ -225,6 +289,9 @@ int main(){
 
 	if(mode == 1){
 		pvp_mode(board,move_board);
+	}
+	if(mode == 2){
+
 	}
 
 	return 0;
