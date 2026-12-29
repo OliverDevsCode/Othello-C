@@ -1,5 +1,7 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <stdbool.h>
 #include <sys/wait.h>
@@ -60,13 +62,15 @@ int check(int player, int board[], int index){
 			continue;
 		}
 		//printf("VALID || FLIPPING... \n");
-		flipped += moves;
 		n_col = col;
 		n_row = row;
 		for(int j =0; j < moves; j++){
 			int n_index = ((n_row) * 8 ) + (n_col);
 			n_col += vecs[i][0];
 			n_row += vecs[i][1];
+			if(board[n_index] != player){
+				flipped ++;
+			}
 			board[n_index] = player;
 		}
 	}
@@ -103,7 +107,7 @@ int valid_pos(int player, int board[], int index){
 	return flips;
 }
 
-bool player_input(int turn, int board[]){
+int player_input(int turn, int board[]){
 	int player = (turn % 2) +1;
 	printf("Player %d Enter input: \n",player);
 	char input[16];
@@ -130,11 +134,42 @@ bool player_input(int turn, int board[]){
 	return flips;
 }
 
+int get_computer_move(int player, int board[]){
+
+	int tmpboard[64];
+	int possible = 0;
+	int possible_moves[64] = {0};
+	
+	for(int i =0; i < 64; i++){
+		memcpy(tmpboard,board,sizeof(int)*64);
+		int moves = check(player,tmpboard,i);
+		if(moves > 0){
+			possible_moves[possible] = i;
+			possible ++;
+		}
+	}
+
+	if(possible == 0){
+		return 0;
+	}
+
+	int min = 0;
+  	int max = possible;
+  	int index = rand() % (max - min + 1) + min;
+
+	int flips = check(player,board,possible_moves[index]);
+
+	//printf("computer flipped %d | at index: %d \n",flips,possible_moves[index]);
+
+
+	return flips;
+}
+
 void draw_board(int board[],int move_board[],int score[]){
 	char alpha[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 	printf("\033[2J\033[H");
-	fflush(stdout);
+	//fflush(stdout);
 
 	printf("Player 1: %d || Player 2: %d \n",score[0],score[1]);
 
@@ -198,8 +233,8 @@ void pvp_mode(int board[],int move_board[]){
 		}
 
 		int opponent = 1-(turn%2);
-		score[turn%2] += flips +1;
-		score[opponent] -= flips;
+		score[turn%2] += flips;
+		score[opponent] -= flips -1;
 		// sleep(1);
 		turn ++;
 	}
@@ -233,20 +268,44 @@ void pvc_mode(int board[],int move_board[]){
 			if(passes > 1){
 				break;
 			}
+			printf("Player %d has no moves, passing\n", player);
+			turn ++;
 			continue;
 		}else{
 			passes = 0;
 		}
+
 		draw_board(board,move_board,score);
-		int flips = player_input(turn,board);
-		while(flips == 0){
-			printf("invalid please try again: \n");
+
+		int flips = 0;
+
+		if(turn % 2 == 0){
+			//human
 			flips = player_input(turn,board);
+			while(flips == 0){
+				printf("invalid please try again: \n");
+				flips = player_input(turn,board);
+			}
+		}else{
+			printf("Thinking.");
+			fflush(stdout);
+			sleep(1);
+			fflush(stdout);
+			printf(".");
+			fflush(stdout);
+			usleep(300000);
+			fflush(stdout);
+			printf(".");
+			fflush(stdout);
+			usleep(300000);
+			printf(". \n");
+			flips = get_computer_move(player,board);
 		}
+
 
 		int opponent = 1-(turn%2);
 		score[turn%2] += flips;
-		score[opponent] -= flips;
+		score[opponent] -= flips-1;
 		// sleep(1);
 		turn ++;
 	}
@@ -275,7 +334,7 @@ int main(){
 	board[28] = 2;
 	board[36] = 1;
 
-	int mode = 1;
+	int mode = 2;
 
 	// commented out for speed testing
 	// int mode = -1;
@@ -287,11 +346,13 @@ int main(){
 
 	// printf("mode: %d \n",mode);
 
+	srand(time(NULL));  
+
 	if(mode == 1){
 		pvp_mode(board,move_board);
 	}
 	if(mode == 2){
-
+		pvc_mode(board,move_board);
 	}
 
 	return 0;
