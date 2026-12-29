@@ -365,7 +365,7 @@ void pvc_mode(int board[],int move_board[]){
 			fflush(stdout);
 			usleep(300000);
 			printf(". \n");
-			flips = get_computer_move(player,board,&last);
+			flips = get_computer_move_improved(player,board,&last);
 		}
 
 
