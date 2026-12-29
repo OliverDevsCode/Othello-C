@@ -137,6 +137,8 @@ int player_input(int turn, int board[], int *last){
 	return flips;
 }
 
+
+
 int get_computer_move_improved(int player, int board[],int *last){
 
 	int tmpboard[64];
@@ -169,7 +171,7 @@ int get_computer_move_improved(int player, int board[],int *last){
 
 	int index = 0;
 	int largest = desired[possible_moves[0]];
-	for(int i =0; i < possible-1; i++){
+	for(int i =0; i < possible; i++){
 		int local_index = possible_moves[i];
 		int weight = desired[local_index];
 		// printf("weight: %d || largest: %d",weight,largest);
@@ -223,6 +225,63 @@ int get_computer_move(int player, int board[],int *last){
 
 
 	return flips;
+}
+
+int minimax(int player,int board[],int *last){
+	const int depth = 10;
+
+	int tmpboard[64];
+	int possible = 0;
+	int possible_moves[64] = {0};
+	
+	for(int i =0; i < 64; i++){
+		memcpy(tmpboard,board,sizeof(int)*64);
+		int moves = check(player,tmpboard,i);
+		if(moves > 0){
+			possible_moves[possible] = i;
+			possible ++;
+		}
+	}
+
+	if(possible == 0){
+		return 0;
+	}
+
+	//for each possible move check
+
+	int best_flips = -1000;
+	int best_move = possible_moves[0];
+
+	for(int i =0; i < possible; i++ ){
+		//play "depth" rounds;
+		int depthboard[64];
+		int last = 0;
+		memcpy(depthboard,board,sizeof(int)*64);
+		int score[2] = {0,0};
+		int flips = 0;
+		flips = check(player,depthboard,possible_moves[i]);
+		score[player-1] += flips;
+		score[2-player] -= flips-1;
+		for(int j=0; j <depth*2;j++){
+			int p = (player + j) % 2 + 1;
+			int flips = get_computer_move_improved(p,depthboard,&last);
+			if(flips == 0){
+				continue;
+			}
+			score[p-1] += flips;
+			score[2-p] -= flips-1;
+		}
+		int delta = score[player-1] - score[2-player];
+		if(delta > best_flips){
+			best_move = possible_moves[i];
+			best_flips = delta;
+		}
+	}
+
+	int flips = check(player,board,best_move);
+	*last = best_move;
+	return flips;
+
 }
 
 void draw_board(int board[],int move_board[],int score[],int *last){
@@ -284,6 +343,7 @@ void pvp_mode(int board[],int move_board[]){
 			if(passes > 1){
 				break;
 			}
+			turn ++;
 			continue;
 		}else{
 			passes = 0;
@@ -363,7 +423,7 @@ void pvc_mode(int board[],int move_board[]){
 			fflush(stdout);
 			usleep(300000);
 			printf(". \n");
-			flips = get_computer_move_improved(player,board,&last);
+			flips = minimax(player,board,&last);
 		}
 
 
@@ -385,7 +445,6 @@ void pvc_mode(int board[],int move_board[]){
 		printf("Draw! \n");
 	}
 }
-
 
 void cvc_mode(int board[],int move_board[]){
 	//● = player 1 = 1 on board
@@ -430,7 +489,8 @@ void cvc_mode(int board[],int move_board[]){
 		printf(". \n");
 
 		if(turn % 2 == 0){
-			flips = get_computer_move(player,board,&last);
+			// flips = get_computer_move(player,board,&last);
+			flips = minimax(player,board,&last);
 		}else{
 			flips = get_computer_move_improved(player,board,&last);
 		}
@@ -454,7 +514,7 @@ void cvc_mode(int board[],int move_board[]){
 	}
 }
 
-int cvc_sim(int board[],int move_board[]){
+int cvc_sim(int board[],int move_board[],int minimax_player){
 	//● = player 1 = 1 on board
 	//○ = player 2 = 2 on board
 	int score[2] = {2,2};
@@ -483,8 +543,10 @@ int cvc_sim(int board[],int move_board[]){
 
 		int flips = 0;
 
-		if(turn % 2 == 0){
+		if(turn < 6){
 			flips = get_computer_move(player,board,&last);
+		}else if(player == minimax_player){
+			flips = minimax(player,board,&last);
 		}else{
 			flips = get_computer_move_improved(player,board,&last);
 		}
@@ -554,24 +616,35 @@ int main(){
 	}
 	if(mode == 4){
 		//fixed amount for now
-		const int sample = 50000;
-		int results[3] = {0,0,0}; //draw | player 1 | player 2
+		const int sample = 5000;
+		int results[3] = {0,0,0}; //draw | minimax | grid
 		for(int i =0; i < sample;i++){
 			int board[64] = {0};
 			board[27] = 1;
 			board[35] = 2;
 			board[28] = 2;
 			board[36] = 1;
-			int outcome = cvc_sim(board,move_board);
-			results[outcome] ++;
+
+			srand(1234 + i/2);              
+			int minimax_player = i % 2 + 1; 
+			int outcome = cvc_sim(board,move_board,minimax_player);
+
+			if(outcome == 0){
+				results[0] ++;
+			}else if(outcome == minimax_player){
+				results[1] ++;
+			}else{
+				results[2] ++;
+			}
+
 			if(i%1000 == 0){
 				printf(".");
 				fflush(stdout);
 			}
 		}
 		printf("\n");
-		printf("Player 1 Wins: %d | Player 2 Wins: %d | Draws: %d \n",results[1],results[2],results[0]);
-		printf("Player 1 Wins Percent: %d%% | Player 2 Wins Percent: %d%% | Draws Percent: %d%% \n",results[1]*100/sample,results[2]*100/sample,results[0]*100/sample);
+		printf("Minimax Wins: %d | Grid Wins: %d | Draws: %d \n",results[1],results[2],results[0]);
+		printf("Minimax Wins Percent: %d%% | Grid Wins Percent: %d%% | Draws Percent: %d%% \n",results[1]*100/sample,results[2]*100/sample,results[0]*100/sample);
 	}
 
 	return 0;
