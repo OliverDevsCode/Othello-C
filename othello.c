@@ -365,7 +365,7 @@ void cvc_mode(int board[],int move_board[]){
 		fflush(stdout);
 		printf(".");
 		fflush(stdout);
-		// usleep(300000);
+		usleep(300000);
 		printf(". \n");
 		flips = get_computer_move(player,board,&last);
 
@@ -376,7 +376,8 @@ void cvc_mode(int board[],int move_board[]){
 		// sleep(1);
 		turn ++;
 	}
-
+	
+	draw_board(board,move_board,score,&last);
 	printf("GAME OVER [Turns: %d] \n",turn);
 }
 
