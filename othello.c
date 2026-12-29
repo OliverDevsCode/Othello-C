@@ -1,36 +1,11 @@
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 #include <stdbool.h>
 #include <sys/wait.h>
 
 
-void draw_board(int board[]){
-	char alpha[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-	printf("  0    1    2    3    4    5    6    7 \n");
-	for(int y =0; y < 8; y++){
-		for(int x =0; x < 8;x++){
-			int index = (y*8) + x;
-			int piece = board[index];
-			if(x == 0){
-				printf("%c ",alpha[y]);
-			}
-
-			if(piece == 1){
-				printf("\033[97m● \033[0m"); //white
-			}else if(piece == 2){
-				printf("\033[32m● \033[0m"); //black
-			}else{
-				printf("  ");
-			}
-			if(x < 7){
-				printf(" | ");
-			}else{
-				printf("\n");
-			}
-		}
-	}
-}
 
 void mode_selection(){
 	printf("Select a mode:\n");
@@ -47,12 +22,13 @@ void safe_input(char *buff, size_t size){
 	}
 }
 
-bool check(int player, int board[], int index){
+
+int check(int player, int board[], int index){
 	int opponent = 3 - player;
 	int col = index % 8;
 	int row = index / 8;
 
-	bool valid = false;
+	int possible = 0;
 
 	int vecs[8][2] = {{1,0},{-1,0},{0,1},{0,-1},{-1,-1},{1,1},{-1,1},{1,-1}};
 	for(int i =0; i < 8; i++){
@@ -64,11 +40,11 @@ bool check(int player, int board[], int index){
 		n_col += vecs[i][0];
 		n_row += vecs[i][1];
 		while(n_col < 8 && n_col >=0 && n_row >= 0 && n_row <8){
-			printf("[%d,%d] | row: %d | col: %d \n",vecs[i][0],vecs[i][1],n_row,n_col);
+			//printf("[%d,%d] | row: %d | col: %d \n",vecs[i][0],vecs[i][1],n_row,n_col);
 			moves ++;
 			int n_index = ((n_row) * 8 ) + (n_col);
 			int piece = board[n_index];
-			printf("piece: %d , player: %d",piece,player);
+			// printf("piece: %d , player: %d",piece,player);
 			if( piece == player){
 				found = true;
 				break;
@@ -80,11 +56,11 @@ bool check(int player, int board[], int index){
 			n_row += vecs[i][1];
 		}
 		if(!found || moves < 2){
-			printf("no move found (moves: %d) \n",moves);
+			// printf("no move found (moves: %d) \n",moves);
 			continue;
 		}
-		printf("VALID || FLIPPING... \n");
-		valid = true;
+		//printf("VALID || FLIPPING... \n");
+		possible ++;
 		n_col = col;
 		n_row = row;
 		for(int j =0; j < moves; j++){
@@ -94,16 +70,38 @@ bool check(int player, int board[], int index){
 			board[n_index] = player;
 		}
 	}
-	return valid;
+	return possible;
+}
+
+void getPossibleMoves(int player, int board[],int move_board[]){
+
+	for(int i =0; i < 64; i++){
+		move_board[i] = 0;
+	}
+
+	int tmpboard[64];
+
+	
+	for(int i =0; i < 64; i++){
+		memcpy(tmpboard,board,sizeof(int)*64);
+		int moves = check(player,tmpboard,i);
+		if(moves > 0){
+			move_board[i] = 1;
+		}
+	}
 }
 
 
 
 bool valid_pos(int player, int board[], int index){
 	//check all directions
-	printf("index: %d \n",index);
+	// printf("index: %d \n",index);
 
-	check(player,board,index);
+	int possible = check(player,board,index);
+	if(possible < 1){
+		return false;
+	}
+	return true;
 }
 
 bool player_input(int turn, int board[]){
@@ -129,18 +127,59 @@ bool player_input(int turn, int board[]){
 		return false;
 	}
 	int player = turn % 2;
-	valid_pos(player+1,board,index);
+	bool valid = valid_pos(player+1,board,index);
+	if(!valid){
+		return false;
+	}
 	return true;
 }
 
+void draw_board(int player, int board[],int move_board[]){
+	char alpha[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-void pvp_mode(int board[]){
+	getPossibleMoves(player,board,move_board);
+
+	printf("\033[2J\033[H");
+	fflush(stdout);
+
+	printf("  0    1    2    3    4    5    6    7 \n");
+	for(int y =0; y < 8; y++){
+		for(int x =0; x < 8;x++){
+			int index = (y*8) + x;
+			int piece = board[index];
+			int possible = move_board[index];
+			if(x == 0){
+				printf("%c ",alpha[y]);
+			}
+
+			if(piece == 1){
+				printf("\033[97m● \033[0m"); //white
+			}else if(piece == 2){
+				printf("\033[32m● \033[0m"); //black
+			}else if(possible == 1){
+    			printf("\033[90m○ \033[0m"); // grey
+			}
+			else{
+				printf("  ");
+			}
+			if(x < 7){
+				printf(" | ");
+			}else{
+				printf("\n");
+			}
+		}
+	}
+}
+
+
+void pvp_mode(int board[],int move_board[]){
 	//● = player 1 = 1 on board
 	//○ = player 2 = 2 on board
 	int turn = 0;
 	bool over = false;
 	while(!over){
-		draw_board(board);
+		int player = (turn % 2)+1;
+		draw_board(player,board,move_board);
 		bool turn_status = player_input(turn,board);
 		while(turn_status == false){
 			printf("invalid please try again: \n");
@@ -165,7 +204,8 @@ int main(){
     "      O @ O @ O @ O @ O @ O @ O @ O @ O @ O\n"
 	);
 
-	int board[63] = {0};
+	int board[64] = {0};
+	int move_board[64] = {0};
 	board[27] = 1;
 	board[35] = 2;
 	board[28] = 2;
@@ -184,7 +224,7 @@ int main(){
 	// printf("mode: %d \n",mode);
 
 	if(mode == 1){
-		pvp_mode(board);
+		pvp_mode(board,move_board);
 	}
 
 	return 0;
