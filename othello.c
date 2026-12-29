@@ -14,6 +14,7 @@ void mode_selection(){
 	printf("1. Player vs Player\n");
 	printf("2. Player vs Computer\n");
 	printf("3. Computer vs Computer\n");
+	printf("4. Computer vs Computer Simulation 1000\n");
 }
 
 void safe_input(char *buff, size_t size){
@@ -136,6 +137,59 @@ int player_input(int turn, int board[], int *last){
 	return flips;
 }
 
+int get_computer_move_improved(int player, int board[],int *last){
+
+	int tmpboard[64];
+	int possible = 0;
+	int possible_moves[64] = {0};
+	
+	for(int i =0; i < 64; i++){
+		memcpy(tmpboard,board,sizeof(int)*64);
+		int moves = check(player,tmpboard,i);
+		if(moves > 0){
+			possible_moves[possible] = i;
+			possible ++;
+		}
+	}
+
+	if(possible == 0){
+		return 0;
+	}
+
+	int desired[64] = {
+		100,-20,10,5,5,10,-20,100, 
+		-20,-50,-2,-2,-2,-2,-50,-20, 
+		10,-2,1,1,1,1,-2,10, 
+		5,-2,1,0,0,1,-2,5, 
+		5,-2,1,0,0,1,-2,5, 
+		10,-2,1,1,1,1,-2,10, 
+		-20,-50,-2,-2,-2,-2,-50,-20, 
+		100,-20,10,5,5,10,-20,100};
+
+
+	int index = 0;
+	int largest = desired[possible_moves[0]];
+	for(int i =0; i < possible-1; i++){
+		int local_index = possible_moves[i];
+		int weight = desired[local_index];
+		// printf("weight: %d || largest: %d",weight,largest);
+		if(weight > largest){
+			index = i;
+			largest = weight;
+		}
+	}
+
+	int flips = check(player,board,possible_moves[index]);
+
+	*last = possible_moves[index];
+
+	// printf("last: %d \n",last);
+
+	//printf("computer flipped %d | at index: %d \n",flips,possible_moves[index]);
+
+	return flips;
+}
+
 int get_computer_move(int player, int board[],int *last){
 
 	int tmpboard[64];
@@ -249,11 +303,12 @@ void pvp_mode(int board[],int move_board[]){
 		turn ++;
 	}
 
+	draw_board(board,move_board,score,&last);
 	printf("GAME OVER \n");
 	if(score[0] > score[1]){
 		printf("Player 1 Won! \n");
 	}
-	if(score[0] < score[1]){
+	else if(score[0] < score[1]){
 		printf("Player 2 Won! \n");
 	}else{
 		printf("Draw! \n");
@@ -321,7 +376,16 @@ void pvc_mode(int board[],int move_board[]){
 		turn ++;
 	}
 
+	draw_board(board,move_board,score,&last);
 	printf("GAME OVER \n");
+	if(score[0] > score[1]){
+		printf("Player 1 Won! \n");
+	}
+	else if(score[0] < score[1]){
+		printf("Player 2 Won! \n");
+	}else{
+		printf("Draw! \n");
+	}
 }
 
 
@@ -367,8 +431,12 @@ void cvc_mode(int board[],int move_board[]){
 		fflush(stdout);
 		usleep(300000);
 		printf(". \n");
-		flips = get_computer_move(player,board,&last);
 
+		if(turn % 2 == 0){
+			flips = get_computer_move(player,board,&last);
+		}else{
+			flips = get_computer_move_improved(player,board,&last);
+		}
 
 		int opponent = 1-(turn%2);
 		score[turn%2] += flips;
@@ -379,6 +447,70 @@ void cvc_mode(int board[],int move_board[]){
 	
 	draw_board(board,move_board,score,&last);
 	printf("GAME OVER [Turns: %d] \n",turn);
+	if(score[0] > score[1]){
+		printf("Player 1 Won! \n");
+	}
+	else if(score[0] < score[1]){
+		printf("Player 2 Won! \n");
+	}else{
+		printf("Draw! \n");
+	}
+}
+
+int cvc_sim(int board[],int move_board[]){
+	//● = player 1 = 1 on board
+	//○ = player 2 = 2 on board
+	int score[2] = {2,2};
+	int turn = 0;
+	bool over = false;
+	int passes = 0;
+	int last = 0;
+	while(!over){
+
+		int player = (turn % 2)+1;
+		int possible = getPossibleMoves(player,board,move_board);
+		//printf("possible moves: %d \n",possible);
+		if(possible == 0){
+			over = true;
+			passes ++;
+			if(passes > 1){
+				break;
+			}
+			//printf("Player %d has no moves, passing\n", player);
+			turn ++;
+			continue;
+		}else{
+			passes = 0;
+		}
+
+		// draw_board(board,move_board,score,&last);
+
+		int flips = 0;
+
+		if(turn % 2 == 0){
+			flips = get_computer_move(player,board,&last);
+		}else{
+			flips = get_computer_move_improved(player,board,&last);
+		}
+
+		int opponent = 1-(turn%2);
+		score[turn%2] += flips;
+		score[opponent] -= flips-1;
+		// sleep(1);
+		turn ++;
+	}
+	
+	//draw_board(board,move_board,score,&last);
+	//printf("GAME OVER [Turns: %d] \n",turn);
+	if(score[0] > score[1]){
+		return 1;
+	}
+	else if(score[0] < score[1]){
+		return 2;
+	}else{
+		return 0;
+	}
+
 }
 
 int main(){
@@ -406,7 +538,7 @@ int main(){
 	//commented out for speed testing
 	int mode = -1;
 	mode_selection();
-	while(mode < 0 || mode > 3){
+	while(mode < 1 || mode > 4){
 		scanf("%d",&mode);
 		printf("\n invalid mode! Please try again: \n");
 	}
@@ -423,6 +555,27 @@ int main(){
 	}
 	if(mode == 3){
 		cvc_mode(board,move_board);
+	}
+	if(mode == 4){
+		//fixed amount for now
+		const int sample = 50000;
+		int results[3] = {0,0,0}; //draw | player 1 | player 2
+		for(int i =0; i < sample;i++){
+			int board[64] = {0};
+			board[27] = 1;
+			board[35] = 2;
+			board[28] = 2;
+			board[36] = 1;
+			int outcome = cvc_sim(board,move_board);
+			results[outcome] ++;
+			if(i%1000 == 0){
+				printf(".");
+				fflush(stdout);
+			}
+		}
+		printf("\n");
+		printf("Player 1 Wins: %d | Player 2 Wins: %d | Draws: %d \n",results[1],results[2],results[0]);
+		printf("Player 1 Wins Percent: %d%% | Player 2 Wins Percent: %d%% | Draws Percent: %d%% \n",results[1]*100/sample,results[2]*100/sample,results[0]*100/sample);
 	}
 
 	return 0;
