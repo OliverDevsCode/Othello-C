@@ -107,7 +107,7 @@ int valid_pos(int player, int board[], int index){
 	return flips;
 }
 
-int player_input(int turn, int board[]){
+int player_input(int turn, int board[], int *last){
 	int player = (turn % 2) +1;
 	printf("Player %d Enter input: \n",player);
 	char input[16];
@@ -131,10 +131,11 @@ int player_input(int turn, int board[]){
 	}
 
 	int flips = valid_pos(player,board,index);
+	*last = index;
 	return flips;
 }
 
-int get_computer_move(int player, int board[]){
+int get_computer_move(int player, int board[],int *last){
 
 	int tmpboard[64];
 	int possible = 0;
@@ -154,10 +155,14 @@ int get_computer_move(int player, int board[]){
 	}
 
 	int min = 0;
-  	int max = possible;
+  	int max = possible -1;
   	int index = rand() % (max - min + 1) + min;
 
 	int flips = check(player,board,possible_moves[index]);
+
+	*last = possible_moves[index];
+
+	// printf("last: %d \n",last);
 
 	//printf("computer flipped %d | at index: %d \n",flips,possible_moves[index]);
 
@@ -165,7 +170,7 @@ int get_computer_move(int player, int board[]){
 	return flips;
 }
 
-void draw_board(int board[],int move_board[],int score[]){
+void draw_board(int board[],int move_board[],int score[],int *last){
 	char alpha[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 	printf("\033[2J\033[H");
@@ -179,19 +184,22 @@ void draw_board(int board[],int move_board[],int score[]){
 			int index = (y*8) + x;
 			int piece = board[index];
 			int possible = move_board[index];
+
+			const char *bg = (index == *last) ? "\033[43m" : "";
+
+
 			if(x == 0){
 				printf("%c ",alpha[y]);
 			}
 
 			if(piece == 1){
-				printf("\033[97m● \033[0m"); //white
+				printf("%s\033[97m● \033[0m", bg);   // white
 			}else if(piece == 2){
-				printf("\033[32m● \033[0m"); //black
+				printf("%s\033[32m● \033[0m", bg);  
 			}else if(possible == 1){
-    			printf("\033[90m○ \033[0m"); // grey
-			}
-			else{
-				printf("  ");
+				printf("\033[90m○ \033[0m");         // grey
+			}else{
+				printf("  ");                        // empty
 			}
 			if(x < 7){
 				printf(" | ");
@@ -210,6 +218,7 @@ void pvp_mode(int board[],int move_board[]){
 	int turn = 0;
 	bool over = false;
 	int passes = 0;
+	int last = 0;
 	while(!over){
 
 		int player = (turn % 2)+1;
@@ -225,11 +234,11 @@ void pvp_mode(int board[],int move_board[]){
 		}else{
 			passes = 0;
 		}
-		draw_board(board,move_board,score);
-		int flips = player_input(turn,board);
+		draw_board(board,move_board,score,&last);
+		int flips = player_input(turn,board,&last);
 		while(flips == 0){
 			printf("invalid please try again: \n");
-			flips = player_input(turn,board);
+			flips = player_input(turn,board,&last);
 		}
 
 		int opponent = 1-(turn%2);
@@ -257,6 +266,7 @@ void pvc_mode(int board[],int move_board[]){
 	int turn = 0;
 	bool over = false;
 	int passes = 0;
+	int last = 0;
 	while(!over){
 
 		int player = (turn % 2)+1;
@@ -275,16 +285,16 @@ void pvc_mode(int board[],int move_board[]){
 			passes = 0;
 		}
 
-		draw_board(board,move_board,score);
+		draw_board(board,move_board,score,&last);
 
 		int flips = 0;
 
 		if(turn % 2 == 0){
 			//human
-			flips = player_input(turn,board);
+			flips = player_input(turn,board,&last);
 			while(flips == 0){
 				printf("invalid please try again: \n");
-				flips = player_input(turn,board);
+				flips = player_input(turn,board,&last);
 			}
 		}else{
 			printf("Thinking.");
@@ -299,7 +309,7 @@ void pvc_mode(int board[],int move_board[]){
 			fflush(stdout);
 			usleep(300000);
 			printf(". \n");
-			flips = get_computer_move(player,board);
+			flips = get_computer_move(player,board,&last);
 		}
 
 
