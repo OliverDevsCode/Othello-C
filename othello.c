@@ -26,6 +26,7 @@ void safe_input(char *buff, size_t size){
 
 
 int check(int player, int board[], int index){
+	if(board[index] != 0) return 0;
 	int opponent = 3 - player;
 	int col = index % 8;
 	int row = index / 8;
@@ -257,7 +258,7 @@ void pvp_mode(int board[],int move_board[]){
 	}else{
 		printf("Draw! \n");
 	}
-};
+}
 
 void pvc_mode(int board[],int move_board[]){
 	//● = player 1 = 1 on board
@@ -324,6 +325,61 @@ void pvc_mode(int board[],int move_board[]){
 }
 
 
+void cvc_mode(int board[],int move_board[]){
+	//● = player 1 = 1 on board
+	//○ = player 2 = 2 on board
+	int score[2] = {2,2};
+	int turn = 0;
+	bool over = false;
+	int passes = 0;
+	int last = 0;
+	while(!over){
+
+		int player = (turn % 2)+1;
+		int possible = getPossibleMoves(player,board,move_board);
+		printf("possible moves: %d \n",possible);
+		if(possible == 0){
+			over = true;
+			passes ++;
+			if(passes > 1){
+				break;
+			}
+			printf("Player %d has no moves, passing\n", player);
+			turn ++;
+			continue;
+		}else{
+			passes = 0;
+		}
+
+		draw_board(board,move_board,score,&last);
+
+		int flips = 0;
+
+		printf("Thinking.");
+		fflush(stdout);
+		// sleep(1);
+		fflush(stdout);
+		printf(".");
+		fflush(stdout);
+		// usleep(300000);
+		fflush(stdout);
+		printf(".");
+		fflush(stdout);
+		// usleep(300000);
+		printf(". \n");
+		flips = get_computer_move(player,board,&last);
+
+
+		int opponent = 1-(turn%2);
+		score[turn%2] += flips;
+		score[opponent] -= flips-1;
+		// sleep(1);
+		turn ++;
+	}
+
+	printf("GAME OVER [Turns: %d] \n",turn);
+}
+
 int main(){
 	printf(
     "      @ O @ O   WELCOME TO OLIVER'S   O @ O @\n"
@@ -344,15 +400,15 @@ int main(){
 	board[28] = 2;
 	board[36] = 1;
 
-	int mode = 2;
+	// int mode = 3;
 
-	// commented out for speed testing
-	// int mode = -1;
-	// mode_selection();
-	// while(mode < 0 || mode > 3){
-	// 	scanf("%d",&mode);
-	// 	printf("\n invalid mode! Please try again: \n");
-	// }
+	//commented out for speed testing
+	int mode = -1;
+	mode_selection();
+	while(mode < 0 || mode > 3){
+		scanf("%d",&mode);
+		printf("\n invalid mode! Please try again: \n");
+	}
 
 	// printf("mode: %d \n",mode);
 
@@ -364,6 +420,9 @@ int main(){
 	if(mode == 2){
 		pvc_mode(board,move_board);
 	}
+	if(mode == 3){
+		cvc_mode(board,move_board);
+	}
 
 	return 0;
-};
+}
