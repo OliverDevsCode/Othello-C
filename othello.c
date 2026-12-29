@@ -280,7 +280,6 @@ void pvp_mode(int board[],int move_board[]){
 		int possible = getPossibleMoves(player,board,move_board);
 		printf("possible moves: %d",possible);
 		if(possible == 0){
-			over = true;
 			passes ++;
 			if(passes > 1){
 				break;
@@ -329,7 +328,6 @@ void pvc_mode(int board[],int move_board[]){
 		int possible = getPossibleMoves(player,board,move_board);
 		printf("possible moves: %d",possible);
 		if(possible == 0){
-			over = true;
 			passes ++;
 			if(passes > 1){
 				break;
@@ -403,7 +401,6 @@ void cvc_mode(int board[],int move_board[]){
 		int possible = getPossibleMoves(player,board,move_board);
 		printf("possible moves: %d \n",possible);
 		if(possible == 0){
-			over = true;
 			passes ++;
 			if(passes > 1){
 				break;
@@ -471,7 +468,6 @@ int cvc_sim(int board[],int move_board[]){
 		int possible = getPossibleMoves(player,board,move_board);
 		//printf("possible moves: %d \n",possible);
 		if(possible == 0){
-			over = true;
 			passes ++;
 			if(passes > 1){
 				break;
